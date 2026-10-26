@@ -1,0 +1,13 @@
+[versions]
+kotlin = "2.4.21"
+kotlinx-io = "0.9.1"
+agp = "9.4.1"
+dokka = "2.2.0"
+
+[libraries]
+kotlinx-io-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-io-core", version.ref = "kotlinx-io" }
+
+[plugins]
+multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
+android-kmp-library = { id = "com.android.kotlin.multiplatform.library", version.ref = "agp" }
+dokka = { id = "org.jetbrains.dokka", version.ref = "dokka" }
