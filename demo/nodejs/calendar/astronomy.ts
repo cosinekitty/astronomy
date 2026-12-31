@@ -1297,12 +1297,28 @@ export class AstroTime {
      */
     static FromTerrestrialTime(tt: number): AstroTime {
         let time = new AstroTime(tt);
-        for(;;) {
+        let previousUt = time.ut;
+        for (let corrections = 0; ; ++corrections) {
             const err = tt - time.tt;
             if (Math.abs(err) < 1.0e-12)
                 return time;
-            time = time.AddDays(err);
+            if (corrections === 100)
+                break;
+
+            const next = time.AddDays(err);
+            if (next.ut === time.ut || next.ut === previousUt) {
+                // Rounding can stall the correction or alternate between adjacent UT values.
+                // Accept the better fit only at roundoff scale: a custom DeltaT can also cycle.
+                const best = Math.abs(tt - next.tt) < Math.abs(err) ? next : time;
+                const roundoff = Number.EPSILON * Math.max(Math.abs(tt), Math.abs(best.ut));
+                if (Math.abs(tt - best.tt) <= roundoff)
+                    return best;
+                break;
+            }
+            previousUt = time.ut;
+            time = next;
         }
+        throw `FromTerrestrialTime failed to converge for tt=${tt}`;
     }
 
     /**

@@ -3370,6 +3370,49 @@ function DatesIssue250() {
 
 //-------------------------------------------------------------------------------------------------
 
+function TerrestrialTimeIssue414() {
+    // Bound the number of evaluations so a regression cannot hang the test.
+    function SetBoundedModel(model, limit) {
+        let calls = 0;
+        Astronomy.SetDeltaTFunction(ut => {
+            if (++calls > limit)
+                throw 'Exceeded the test evaluation limit';
+            return model(ut);
+        });
+    }
+
+    try {
+        // The first input oscillated between two UT values. The second stagnated.
+        for (const tt of [-16384, -16383.999999]) {
+            SetBoundedModel(Astronomy.DeltaT_EspenakMeeus, 10);
+            const time = Astronomy.AstroTime.FromTerrestrialTime(tt);
+            // One step between adjacent TT values immediately above -16384.
+            if (Math.abs(v(time.tt) - tt) > Math.pow(2, -39))
+                Fail(`Excessive TT error for ${tt}: ${time.tt}`);
+            if (new Astronomy.AstroTime(time.ut).tt !== time.tt)
+                Fail(`Inconsistent UT and TT for ${tt}`);
+        }
+
+        // The last allowed correction can still reach the requested tolerance.
+        SetBoundedModel(ut => 0.76 * ut * SECONDS_PER_DAY, 101);
+        const slow = Astronomy.AstroTime.FromTerrestrialTime(1);
+        if (Math.abs(v(slow.tt) - 1) >= 1.0e-12)
+            Fail('Slowly converging model missed the requested TT');
+
+        // Reject a full-day oscillation and a correction that never shrinks.
+        const assert = require('assert');
+        SetBoundedModel(ut => ut * SECONDS_PER_DAY, 10);
+        assert.throws(() => Astronomy.AstroTime.FromTerrestrialTime(1), /failed to converge/);
+        SetBoundedModel(ut => (1 - ut) * SECONDS_PER_DAY, 110);
+        assert.throws(() => Astronomy.AstroTime.FromTerrestrialTime(2), /failed to converge/);
+    } finally {
+        Astronomy.SetDeltaTFunction(Astronomy.DeltaT_EspenakMeeus);
+    }
+    return Pass('TerrestrialTimeIssue414');
+}
+
+//-------------------------------------------------------------------------------------------------
+
 function LunarFractionCase(dateText, obscuration) {
     // Search for the first lunar eclipse to occur after the given date.
     const time = Astronomy.MakeTime(new Date(dateText));
@@ -3685,6 +3728,7 @@ const UnitTests = {
     seasons:                Seasons,
     seasons187:             SeasonsIssue187,
     sidereal:               SiderealTimeTest,
+    terrestrial414:         TerrestrialTimeIssue414,
     solar_fraction:         SolarFraction,
     star_risesetculm:       StarRiseSetCulm,
     topostate:              TopoStateTest,
